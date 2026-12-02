@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Hammer, Mail, MapPin, Package, Phone, Truck, X } from 'lucide-react';
 import { faqs, money } from './data';
 import { ReviewList } from './ShoppingFeatures';
+import { carouselReviewExamples } from './review-examples';
 
 export const address = 'Москва, Каширское шоссе, 19, корп. 1';
 const mapQuery = encodeURIComponent(address);
@@ -137,22 +138,9 @@ export function Services({selected, openRequest, reviews, saveReview}) {
     <section className="block callout"><h2>Что приложить к заявке</h2><p>Укажите нужную услугу, сроки, размеры и предполагаемый объём работ. Для доставки добавьте адрес и особенности подъезда.</p><a className="outline" href={service ? '#services' : '#contacts'}>{service ? 'Все услуги' : 'Как связаться'}</a></section></section>;
 }
 
-const reviewExamples = [
-  ['Дрель-шуруповёрт', 5, 'Собрал два шкафа на одном заряде. Вторая батарея пригодилась на следующий день, когда сверлил отверстия под крепления.'],
-  ['Подбор крепежа', 5, 'Сверили длину саморезов с толщиной досок. Получилось собрать полки без выступающих концов.'],
-  ['Самовывоз', 5, 'Выбрал интервал после работы. По номеру заказа выдали обе коробки, состав проверил на месте.'],
-  ['Расчёт краски', 4, 'Посчитали расход на два слоя. На стене с ярким старым цветом понадобился ещё один слой, хорошо, что взял с запасом.'],
-  ['Удлинитель на катушке', 5, 'Кабеля хватило от гаража до верстака. Катушку удобно сматывать после работы.'],
-  ['Распил в размер', 5, 'Передал список деталей для стеллажа. При сборке все полки встали на место без подгонки.'],
-  ['Доставка на объект', 4, 'Указал, через какие ворота заезжать. По времени всё подошло, но место для разгрузки лучше подготовить заранее.'],
-  ['Монтажные перчатки', 5, 'Сухую доску держать удобно, ладони не скользят. На мою руку подошёл размер L.'],
-  ['Цемент М500', 5, 'Мешки были сухими, без комков. Взял небольшую партию, чтобы не хранить остаток до следующего ремонта.'],
-  ['Разводной ключ', 4, 'Подошёл для гаек разного размера при сборке верстака. Для тесного пространства под раковиной удобнее короткий ключ.'],
-].map(([topic,stars,body]) => ({topic,stars,body,name:'Пример отзыва'}));
-
 function ReviewCarousel({reviews}) {
   const [slide, setSlide] = useState(0);
-  const items = [...Object.values(reviews).flat().slice(-10).reverse(), ...reviewExamples].slice(0,10);
+  const items = [...Object.values(reviews).flat().slice(-10).reverse(), ...carouselReviewExamples].slice(0,10);
   const index = slide % items.length;
   const active = items[index];
   function step(offset) { setSlide(current => (current + offset + items.length) % items.length); }
@@ -163,7 +151,7 @@ function ReviewCarousel({reviews}) {
       <div className="review-slide" key={index} aria-live="polite" aria-atomic="true">
         <span className="rating" role="img" aria-label={'Оценка ' + active.stars + ' из 5'}>{'★'.repeat(active.stars)}{'☆'.repeat(5-active.stars)}</span>
         {active.topic && <h3>{active.topic}</h3>}
-        <blockquote>{active.body}</blockquote><small>{active.name}</small>
+        <blockquote>{active.body}</blockquote>{active.name && <small>{active.name}</small>}
       </div>
       <div className="review-controls">
         <button className="outline" aria-label="Предыдущий отзыв" onClick={() => step(-1)}><ChevronLeft size={20}/></button>

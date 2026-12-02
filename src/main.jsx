@@ -9,6 +9,7 @@ import { createProductSummary, getProductStatus, toKopecks } from './product-fun
 import { calculateCart, deliveryFee, freeDeliveryFrom, paymentLabels } from './checkout';
 import { CheckoutForm, Notifications, OrderSummary } from './OrderCheckout.jsx';
 import { ProductPurchase, ProjectKits, ReviewList } from './ShoppingFeatures';
+import { getProductReviewExamples } from './review-examples';
 import './style.css';
 import './practice-console';
 
@@ -85,6 +86,9 @@ function App() {
   const accountOrders = orders.filter(order => user ? !order.email || order.email === user.email : !order.email);
   const accountRequests = requests.filter(entry => user ? !entry.email || entry.email === user.email : !entry.email);
   const activeProduct = section === 'product' ? byId(rawId) : undefined;
+  const productReviews = activeProduct
+    ? [...(reviews[activeProduct.id] || []), ...getProductReviewExamples(activeProduct.id)]
+    : [];
 
   useEffect(() => {
     function syncRoute() {
@@ -479,8 +483,8 @@ function App() {
           <ProductPurchase product={activeProduct} available={availableToAdd(activeProduct)} onAdd={add} notify={notify}/>
           <div className="row"><button className="outline" aria-pressed={favorites.includes(activeProduct.id)} onClick={() => toggleFavorite(activeProduct)}><Heart size={19}/> Избранное</button><button className="outline" aria-pressed={comparison.includes(activeProduct.id)} onClick={() => toggleCompare(activeProduct)}><GitCompareArrows size={19}/> Сравнить</button></div>
           <button className="text-button quick-detail" disabled={!stock(activeProduct)} onClick={() => openRequest(activeProduct,'product')}>Быстро забронировать для самовывоза</button><h2>Характеристики</h2><dl className="specs"><dt>Категория</dt><dd>{activeProduct.category}</dd><dt>Параметры</dt><dd>{activeProduct.spec}</dd><dt>Артикул</dt><dd>СБ-{String(activeProduct.id).padStart(4,'0')}</dd></dl></div>
-      </div><div className="panel block reviews"><h2>Отзывы о товаре</h2><p>Оценка в каталоге: {activeProduct.rating} / 5</p><ReviewStats entries={reviews[activeProduct.id] || []}/>
-        <ReviewList entries={reviews[activeProduct.id] || []}/>
+      </div><div className="panel block reviews"><h2>Отзывы о товаре</h2><p>Оценка в каталоге: {activeProduct.rating} / 5</p><ReviewStats entries={productReviews}/>
+        <ReviewList entries={productReviews}/>
         <form className="form" onSubmit={event => submitReview(event)}><h3>Оставить отзыв</h3><label>Имя<input name="author" maxLength={60} required/></label><label>Оценка<select name="stars" defaultValue="5">{[5,4,3,2,1].map(n => <option key={n}>{n}</option>)}</select></label><label>Отзыв<textarea name="body" maxLength={800} required/></label><button className="primary">Добавить отзыв</button></form>
       </div></section>}
       {section === 'favorites' && <section><h1>Избранное</h1>{favorites.length ? grid(favorites.map(byId).filter(Boolean)) : empty('Здесь появятся товары, отмеченные сердечком.')}</section>}

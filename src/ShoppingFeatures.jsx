@@ -115,7 +115,7 @@ export function ReviewList({ entries }) {
     </div>
     <p className="muted" role="status">{visible.length ? 'Показано отзывов: ' + visible.length : 'С такой оценкой отзывов нет.'}</p>
     {visible.map(entry => <article className="service-review" key={entry.id}>
-      <strong>{entry.name}</strong><p className="rating">{entry.stars} / 5</p><p>{entry.body}</p>
+      {entry.name && <strong>{entry.name}</strong>}<p className="rating">{entry.stars} / 5</p><p>{entry.body}</p>
     </article>)}
   </>;
 }
