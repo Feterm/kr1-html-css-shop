@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Hammer, Mail, MapPin, Package, Phone, Truck, X } from 'lucide-react';
 import { faqs, money } from './data';
+import { ReviewList } from './ShoppingFeatures';
 
 export const address = 'Москва, Каширское шоссе, 19, корп. 1';
 const mapQuery = encodeURIComponent(address);
@@ -130,7 +131,7 @@ export function Services({selected, openRequest, reviews, saveReview}) {
   const service = services.find(item => item.id === selected);
   const entries = service ? reviews[service.id] || [] : [];
   return <section><div className="page-banner service-banner"><h1>{service ? service.title : 'Услуги для ремонта и стройки'}</h1><p>{service ? service.detail : 'От расчёта материалов до доставки на объект и комплектации для бригад.'}</p></div>
-    {service ? <section className="block panel"><div className="heading"><h2>{service.price ? 'От ' + money(service.price) : 'Бесплатно'}</h2><button className="primary" onClick={() => openRequest(service)}>Оставить заявку</button></div><h2>Отзывы об услуге</h2><ReviewStats entries={entries}/>{entries.length ? entries.map(entry => <article className="service-review" key={entry.id}><strong>{entry.name} · {entry.stars} / 5</strong><p>{entry.body}</p></article>) : <p className="muted">Отзывов пока нет.</p>}
+    {service ? <section className="block panel"><div className="heading"><h2>{service.price ? 'От ' + money(service.price) : 'Бесплатно'}</h2><button className="primary" onClick={() => openRequest(service)}>Оставить заявку</button></div><h2>Отзывы об услуге</h2><ReviewStats entries={entries}/><ReviewList key={service.id} entries={entries}/>
       <form className="form review-form" onSubmit={event => saveReview(event, service.id)}><label>Имя<input name="author" required maxLength="60"/></label><label>Оценка<select name="stars">{[5,4,3,2,1].map(stars => <option key={stars}>{stars}</option>)}</select></label><label>Отзыв<textarea name="body" required maxLength="800"/></label><button className="outline">Добавить отзыв</button></form></section> :
       <section className="block info-grid">{services.map(item => <article className="panel service-card" key={item.id}><Package/><h2><a href={'#services/' + item.id}>{item.title}</a></h2><p>{item.detail}</p><div className="row"><a className="text-button" href={'#services/' + item.id}>Подробнее и отзывы</a><button className="outline" onClick={() => openRequest(item)}>Оставить заявку</button></div></article>)}</section>}
     <section className="block callout"><h2>Что приложить к заявке</h2><p>Укажите нужную услугу, сроки, размеры и предполагаемый объём работ. Для доставки добавьте адрес и особенности подъезда.</p><a className="outline" href={service ? '#services' : '#contacts'}>{service ? 'Все услуги' : 'Как связаться'}</a></section></section>;

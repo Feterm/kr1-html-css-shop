@@ -8,6 +8,7 @@ import { RouteChapters } from './RouteChapters';
 import { createProductSummary, getProductStatus, toKopecks } from './product-functions';
 import { calculateCart, deliveryFee, freeDeliveryFrom, paymentLabels } from './checkout';
 import { CheckoutForm, Notifications, OrderSummary } from './OrderCheckout.jsx';
+import { ProductPurchase, ProjectKits, ReviewList } from './ShoppingFeatures';
 import './style.css';
 import './practice-console';
 
@@ -54,8 +55,7 @@ function App() {
   const [requests, setRequests] = useStored('requests', []);
   const [subscriptions, setSubscriptions] = useStored('subscriptions', []);
   const [serviceReviews, setServiceReviews] = useStored('service-reviews', {});
-  const [selectedDate, setSelectedDate] = useState('');
-  const [selectedSlot, setSelectedSlot] = useState('');
+  const [checkoutDraft, setCheckoutDraft] = useStored('checkout-draft', {});
   const [request, setRequest] = useState(null);
   const [requestError, setRequestError] = useState('');
   const [themePulse, setThemePulse] = useState(0);
@@ -64,12 +64,16 @@ function App() {
   const [reviews, setReviews] = useStored('reviews', {});
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [sort, setSort] = useState('popular');
   const [notice, setNotice] = useState(null);
   const [orderError, setOrderError] = useState('');
-  const [delivery, setDelivery] = useState('pickup');
+  const delivery = checkoutDraft.delivery === 'delivery' ? 'delivery' : 'pickup';
+  const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(checkoutDraft.date) && checkoutDraft.date >= dayKey() ? checkoutDraft.date : '';
+  const selectedSlot = fulfillmentAvailable(delivery, selectedDate, checkoutDraft.slot) ? checkoutDraft.slot : '';
+  const payment = checkoutDraft.payment === 'cash' ? 'cash' : 'card';
   const [chatOpen, setChatOpen] = useState(false);
   const [chat, setChat] = useStored('chat', []);
   const [message, setMessage] = useState('');
@@ -111,10 +115,10 @@ function App() {
       if (!node.classList.contains('entered') && node.getBoundingClientRect().top > innerHeight) observer.observe(node);
     });
     return () => observer.disconnect();
-  }, [page, category, query, maxPrice, availableOnly, sort]);
+  }, [page, category, query, minPrice, maxPrice, availableOnly, sort]);
   useEffect(() => {
     if (!notice) return;
-    const timeout = setTimeout(() => setNotice(null), 4600);
+    const timeout = setTimeout(() => setNotice(null), notice.action ? 12000 : 4600);
     return () => clearTimeout(timeout);
   }, [notice]);
   useEffect(() => {
@@ -159,52 +163,90 @@ function App() {
   const { items: cartItems, count: cartCount, subtotal } = amounts;
   const canOrder = cartItems.length > 0 && cartItems.every(({product, quantity}) => quantity <= stock(product));
 
-  function notify(message, kind = 'success') {
-    setNotice(previous => ({message, kind, id: (previous?.id || 0) + 1}));
+  function notify(message, kind = 'success', action) {
+    setNotice(previous => ({message, kind, action, id: (previous?.id || 0) + 1}));
   }
 
   function changeDelivery(method) {
-    if (delivery === method) return;
-    setDelivery(method);
-    setSelectedSlot('');
+    if (delivery !== method) setCheckoutDraft(current => ({...current, delivery: method, slot: ''}));
   }
 
   function changeDate(date) {
-    setSelectedDate(date);
-    setSelectedSlot('');
+    setCheckoutDraft(current => ({...current, date, slot: ''}));
+  }
+
+  function availableToAdd(product, current = cart) {
+    return Math.max(0, stock(product) - (current[product.id] || 0));
+  }
+
+  function planAdditions(items, current) {
+    const next = {...current};
+    let added = 0;
+    let complete = true;
+    for (const {id, quantity} of items) {
+      const product = byId(id);
+      const count = product && Number.isSafeInteger(quantity) && quantity > 0
+        ? Math.min(quantity, availableToAdd(product, next))
+        : 0;
+      if (count > 0) {
+        next[id] = (next[id] || 0) + count;
+        added += count;
+      }
+      if (count !== quantity) complete = false;
+    }
+    return {next, added, complete};
+  }
+
+  function add(product, quantity = 1) {
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > availableToAdd(product)) {
+      notify('Проверьте количество и доступный остаток', 'error');
+      return;
+    }
+    setCart(current => planAdditions([{id: product.id, quantity}], current).next);
+    notify(quantity === 1 ? 'Товар добавлен в корзину' : 'В корзину добавлено ' + quantity + ' шт.');
   }
 
   function changeQuantity(product, delta) {
-    const max = stock(product);
-    if (delta > 0 && (cart[product.id] || 0) >= max) {
-      notify('Достигнут доступный остаток', 'error');
-      return;
-    }
-    setCart(current => {
-      const quantity = (current[product.id] || 0) + delta;
-      if (quantity <= 0) {
-        const next = {...current};
-        delete next[product.id];
-        return next;
-      }
-      if (delta > 0 && quantity > max) return current;
-      return {...current, [product.id]: quantity};
-    });
-    if (delta > 0) notify('Товар добавлен в корзину');
-    else if (cart[product.id] === 1) notify('Товар удалён из корзины');
-  }
-
-  function add(product) {
-    changeQuantity(product, 1);
+    if (delta > 0) return add(product);
+    if (cart[product.id] === 1) return removeFromCart(product);
+    setCart(current => ({...current, [product.id]: current[product.id] - 1}));
   }
 
   function removeFromCart(product) {
+    const {id} = product;
+    const quantity = cart[id];
     setCart(current => {
       const next = {...current};
-      delete next[product.id];
+      delete next[id];
       return next;
     });
-    notify('Товар удалён из корзины');
+    notify('Товар удалён из корзины', 'info', {
+      label: 'Отменить',
+      id,
+      quantity,
+    });
+  }
+
+  function restoreItem(id, quantity) {
+    const {next, added, complete} = planAdditions([{id, quantity}], cart);
+    if (!added) return notify('Товара больше нет в доступном остатке', 'error');
+    setCart(next);
+    notify(complete ? 'Товар возвращён в корзину' : 'Возвращено с учётом остатка: ' + added + ' шт.');
+  }
+
+  function addKit(items) {
+    const {next, complete} = planAdditions(items, cart);
+    if (!complete) return notify('Для набора не хватает товаров на складе', 'error');
+    setCart(next);
+    notify('Набор добавлен в корзину');
+  }
+
+  function repeatOrder(order) {
+    const {next, added, complete} = planAdditions(order.items, cart);
+    if (!added) return notify('Товары из заказа сейчас недоступны', 'error');
+    setCart(next);
+    go('cart');
+    notify(complete ? 'Товары из заказа добавлены в корзину' : 'Доступные товары из заказа добавлены в корзину');
   }
 
   function toggleFavorite(product) {
@@ -223,7 +265,7 @@ function App() {
     notify(wasSelected ? 'Товар убран из сравнения' : 'Товар добавлен в сравнение');
   }
   function openCatalog(chosen = '') {
-    setCategory(chosen); setQuery(''); setMaxPrice(''); setAvailableOnly(false); setSort('popular'); go('catalog');
+    setCategory(chosen); setQuery(''); setMinPrice(''); setMaxPrice(''); setAvailableOnly(false); setSort('popular'); go('catalog');
   }
   function submitOrder(event) {
     event.preventDefault();
@@ -261,6 +303,7 @@ function App() {
     setOrders(list => [order, ...list]);
     setProfile(name);
     setCart({});
+    setCheckoutDraft({});
     setOrderError('');
     go('account');
     notify('Заказ оформлен. Итоговая сумма — ' + money(order.total));
@@ -270,7 +313,7 @@ function App() {
   }
 
   function chooseSlot(method, date, slot) {
-    setDelivery(method); setSelectedDate(date); setSelectedSlot(slot);
+    setCheckoutDraft(current => ({...current, delivery: method, date, slot}));
     if (cartCount) go('checkout');
     else { go('catalog'); notify('Интервал выбран. Добавьте товары в корзину'); }
   }
@@ -342,8 +385,9 @@ function App() {
     setMessage('');
   }
 
-  const listed = products.filter(p => (!category || p.category === category) && matches(p, query) &&
-    (!maxPrice || p.price <= Number(maxPrice)) && (!availableOnly || stock(p) > 0));
+  const invalidPriceRange = minPrice !== '' && maxPrice !== '' && Number(minPrice) > Number(maxPrice);
+  const listed = products.filter(p => !invalidPriceRange && (!category || p.category === category) && matches(p, query) &&
+    (!minPrice || p.price >= Number(minPrice)) && (!maxPrice || p.price <= Number(maxPrice)) && (!availableOnly || stock(p) > 0));
   if (sort === 'low') listed.sort((a,b) => a.price - b.price);
   if (sort === 'high') listed.sort((a,b) => b.price - a.price);
   if (sort === 'rating') listed.sort((a,b) => b.rating - a.rating);
@@ -418,20 +462,25 @@ function App() {
       {!home && <div className="breadcrumbs"><a href="#home">Главная</a><ChevronRight size={15}/><span>{activeProduct ? <a href="#catalog">Каталог</a> : sections[section] || 'Страница не найдена'}</span>{activeProduct && <><ChevronRight size={15}/><span>{activeProduct.name}</span></>}</div>}
       {section === 'catalog' && <section><h1>Каталог товаров</h1><CatalogCategories selected={category} choose={setCategory}/>{recent.length > 0 && <section className="block catalog-recent"><div className="heading"><h2>Недавно смотрели</h2><button className="text-button" onClick={() => setRecent([])}>Очистить</button></div>{grid(recent.map(byId).filter(Boolean))}</section>}<div className="catalog-layout">
         <aside className="panel filters" aria-label="Фильтры"><h2>Фильтры</h2><label>Категория<select value={category} onChange={e => setCategory(e.target.value)}><option value="">Все категории</option>{categories.map(name => <option key={name}>{name}</option>)}</select></label>
-          <label>Цена до, ₽<input type="number" min="0" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} placeholder="Любая цена"/></label>
+          <div className="price-range">
+            <label>Цена от, ₽<input type="number" min="0" step="0.01" value={minPrice} onChange={e => setMinPrice(e.target.value)} placeholder="От 0"/></label>
+            <label>Цена до, ₽<input type="number" min="0" step="0.01" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} placeholder="Любая"/></label>
+          </div>
+          {invalidPriceRange && <p role="status">Минимальная цена выше максимальной.</p>}
           <label className="check"><input type="checkbox" checked={availableOnly} onChange={e => setAvailableOnly(e.target.checked)}/> Только в наличии</label>
           <button className="outline" onClick={() => openCatalog()}>Сбросить фильтры</button>
         </aside>
         <div><div className="catalog-tools"><label>Поиск товаров<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Например, цемент"/></label><label>Сортировка<select value={sort} onChange={e => setSort(e.target.value)}><option value="popular">По популярности</option><option value="low">Сначала дешевле</option><option value="high">Сначала дороже</option><option value="rating">По рейтингу</option><option value="stock">По наличию</option></select></label></div>
           <p className="muted" role="status">Товаров: {listed.length}</p>{listed.length ? grid(listed) : <div className="panel">По этим условиям ничего не найдено.</div>}</div>
-      </div></section>}
+      </div><ProjectKits findProduct={byId} available={availableToAdd} onAdd={addKit}/></section>}
       {activeProduct && <section key={activeProduct.id}><div className="detail">
         <div className="detail-photo"><ProductImage product={activeProduct}/></div>
         <div><span className="eyebrow">{activeProduct.category}</span><h1>{activeProduct.name}</h1><p>{activeProduct.description}</p><p className="product-summary">{serverCalculation?.id === activeProduct.id && serverCalculation.stock === remainingForActive ? serverCalculation.summary : createProductSummary(activeProduct, remainingForActive)}</p><p className="price">{money(activeProduct.price)}</p>{calculationError && <p role="status">{calculationError}</p>}<p className="stock">{stock(activeProduct)} шт. в наличии</p>
-          <div className="row"><button className="primary" onClick={() => add(activeProduct)} disabled={!stock(activeProduct)}><ShoppingCart size={19}/> В корзину</button><button className="outline" aria-pressed={favorites.includes(activeProduct.id)} onClick={() => toggleFavorite(activeProduct)}><Heart size={19}/> Избранное</button><button className="outline" aria-pressed={comparison.includes(activeProduct.id)} onClick={() => toggleCompare(activeProduct)}><GitCompareArrows size={19}/> Сравнить</button></div>
+          <ProductPurchase product={activeProduct} available={availableToAdd(activeProduct)} onAdd={add} notify={notify}/>
+          <div className="row"><button className="outline" aria-pressed={favorites.includes(activeProduct.id)} onClick={() => toggleFavorite(activeProduct)}><Heart size={19}/> Избранное</button><button className="outline" aria-pressed={comparison.includes(activeProduct.id)} onClick={() => toggleCompare(activeProduct)}><GitCompareArrows size={19}/> Сравнить</button></div>
           <button className="text-button quick-detail" disabled={!stock(activeProduct)} onClick={() => openRequest(activeProduct,'product')}>Быстро забронировать для самовывоза</button><h2>Характеристики</h2><dl className="specs"><dt>Категория</dt><dd>{activeProduct.category}</dd><dt>Параметры</dt><dd>{activeProduct.spec}</dd><dt>Артикул</dt><dd>СБ-{String(activeProduct.id).padStart(4,'0')}</dd></dl></div>
       </div><div className="panel block reviews"><h2>Отзывы о товаре</h2><p>Оценка в каталоге: {activeProduct.rating} / 5</p><ReviewStats entries={reviews[activeProduct.id] || []}/>
-        {(reviews[activeProduct.id] || []).map(entry => <article key={entry.id}><strong>{entry.name}</strong><p className="rating">{entry.stars} / 5</p><p>{entry.body}</p></article>)}
+        <ReviewList entries={reviews[activeProduct.id] || []}/>
         <form className="form" onSubmit={event => submitReview(event)}><h3>Оставить отзыв</h3><label>Имя<input name="author" maxLength={60} required/></label><label>Оценка<select name="stars" defaultValue="5">{[5,4,3,2,1].map(n => <option key={n}>{n}</option>)}</select></label><label>Отзыв<textarea name="body" maxLength={800} required/></label><button className="primary">Добавить отзыв</button></form>
       </div></section>}
       {section === 'favorites' && <section><h1>Избранное</h1>{favorites.length ? grid(favorites.map(byId).filter(Boolean)) : empty('Здесь появятся товары, отмеченные сердечком.')}</section>}
@@ -459,7 +508,9 @@ function App() {
             </article>)}
           </div> : <CheckoutForm name={user?.name || profile} email={user?.email} delivery={delivery}
             changeDelivery={changeDelivery} selectedDate={selectedDate} selectedSlot={selectedSlot}
-            changeDate={changeDate} changeSlot={setSelectedSlot} earliestDate={dayKey()} slots={slots}
+            changeDate={changeDate} changeSlot={slot => setCheckoutDraft(current => ({...current, slot}))}
+            payment={payment} changePayment={method => setCheckoutDraft(current => ({...current, payment: method}))}
+            earliestDate={dayKey()} slots={slots}
             available={slot => fulfillmentAvailable(delivery, selectedDate, slot)} total={amounts.total}
             error={orderError} clearError={() => setOrderError('')} onSubmit={submitOrder}/>}
           <OrderSummary amounts={amounts} delivery={delivery} changeDelivery={changeDelivery}
@@ -472,7 +523,8 @@ function App() {
           {Object.hasOwn(paymentLabels, order.paymentMethod) && <p>
             {paymentLabels[order.paymentMethod]}{order.changeDue > 0 && ' · Сдача ' + money(order.changeDue)}
           </p>}
-          <ul>{order.items.map(item => <li key={item.id}><a href={'#product/' + item.id}>{item.name}</a> — {item.quantity} шт.</li>)}</ul></details>) : <p className="muted">Заказов пока нет.</p>}
+          <ul>{order.items.map(item => <li key={item.id}><a href={'#product/' + item.id}>{item.name}</a> — {item.quantity} шт.</li>)}</ul>
+          <button className="outline" onClick={() => repeatOrder(order)}>Повторить заказ</button></details>) : <p className="muted">Заказов пока нет.</p>}
         <section className="block"><h2>Заявки на услуги</h2>{accountRequests.length ? accountRequests.map(entry => <details className="panel order" key={entry.id}><summary>Заявка №{String(entry.id).slice(-8)} · {entry.title}</summary><p>{entry.comment}</p></details>) : <p className="muted">Заявок пока нет. <a className="text-button" href="#services">Посмотреть услуги</a></p>}</section>
         {favorites.length > 0 && <section className="block"><h2>Избранные товары</h2>{grid(favorites.map(byId).filter(Boolean))}</section>}
         {recent.length > 0 && <section className="block"><div className="heading"><h2>Недавно смотрели</h2><button className="text-button" onClick={() => setRecent([])}>Очистить</button></div>{grid(recent.map(byId).filter(Boolean))}</section>}
@@ -505,7 +557,8 @@ function App() {
     </dialog>
     {chatOpen && <aside className="chat" aria-label="Чат с консультантом"><div className="chat-head"><div><strong>Консультант СтройБазы</strong><small>Автоматический помощник</small></div><button className="icon-button" aria-label="Закрыть чат" onClick={() => setChatOpen(false)}><X size={22}/></button></div><div className="chat-log" ref={chatLog} role="log"><p>Здравствуйте! Помогу найти товар, уточнить остатки и условия доставки.</p>{chat.map((entry,i) => <React.Fragment key={i}><p className="my-message">{entry.question}</p><p>{entry.answer}</p></React.Fragment>)}</div><div className="chat-tips">{tips.map(tip => <button className="outline" key={tip} onClick={() => send(tip)}>{tip}</button>)}</div><form className="chat-form" onSubmit={e => {e.preventDefault();send(message);}}><input aria-label="Сообщение" value={message} onChange={e => setMessage(e.target.value)} placeholder="Напишите вопрос" maxLength={350}/><button className="primary" aria-label="Отправить" disabled={!message.trim()}><Send size={18}/></button></form></aside>}
     {!chatOpen && <button className="chat-toggle primary" onClick={() => setChatOpen(true)} aria-label="Открыть чат с консультантом"><MessageCircle size={23}/><span>Чат</span></button>}
-    <Notifications notice={notice} dismiss={() => setNotice(null)}/>
+    <Notifications notice={notice} dismiss={() => setNotice(null)}
+      onAction={() => restoreItem(notice.action.id, notice.action.quantity)}/>
   </>;
 }
 

@@ -14,9 +14,8 @@ export function DeliverySelect({ value, onChange }) {
 
 export function CheckoutForm({
   name, email, delivery, changeDelivery, selectedDate, selectedSlot,
-  changeDate, changeSlot, earliestDate, slots, available, total, error, clearError, onSubmit,
+  changeDate, changeSlot, payment, changePayment, earliestDate, slots, available, total, error, clearError, onSubmit,
 }) {
-  const [payment, setPayment] = useState('card');
   const [cash, setCash] = useState('');
   const change = cash && Number.isFinite(Number(cash)) && Number(cash) <= 1_000_000_000 && Number(cash) >= total
     ? (toKopecks(Number(cash)) - toKopecks(total)) / 100
@@ -67,7 +66,7 @@ export function CheckoutForm({
           const Icon = method === 'card' ? CreditCard : Banknote;
           return <label className="payment-option" key={method}>
             <input type="radio" name="payment" value={method} checked={payment === method}
-              onChange={() => setPayment(method)}/>
+              onChange={() => changePayment(method)}/>
             <Icon size={20} aria-hidden="true"/>
             <span>{label}</span>
           </label>;
@@ -115,11 +114,12 @@ export function OrderSummary({ amounts, delivery, changeDelivery, checkout, canO
   </aside>;
 }
 
-export function Notifications({ notice, dismiss }) {
+export function Notifications({ notice, dismiss, onAction }) {
   return <div className={notice ? 'toast toast-' + notice.kind : 'visually-hidden'}>
     <div role="status" aria-atomic="true">
       {notice && <span key={notice.id}>{notice.message}</span>}
     </div>
+    {notice?.action && <button className="toast-action" type="button" onClick={onAction}>{notice.action.label}</button>}
     {notice && <button type="button" aria-label="Закрыть уведомление" onClick={dismiss}>×</button>}
   </div>;
 }

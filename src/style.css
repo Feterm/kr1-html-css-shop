@@ -423,3 +423,35 @@ main.wrap { padding-bottom: clamp(55px, 9vh, 110px); }
 }
 .toast button:hover { background: #ffffff22; }
 @media (max-width: 520px) { .checkout-fields, .payment-options { grid-template-columns: minmax(0, 1fr); } }
+
+.price-range, .review-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.product-purchase { margin-block: 12px; }
+.purchase-controls { align-items: end; margin-bottom: 8px; }
+.purchase-controls input { width: 105px; }
+.detail .purchase-total { margin-bottom: 8px; }
+.share-dialog form { margin-top: 12px; }
+.project-kits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 14px;
+}
+.project-kit { display: flex; flex-direction: column; gap: 12px; }
+.project-kit ul { padding-inline-start: 20px; margin-bottom: auto; }
+.project-kit li + li { margin-top: 4px; }
+.review-tools { margin-block: 12px; max-width: 520px; }
+.toast .toast-action {
+  border: 1px solid currentColor;
+  flex: 0 0 auto;
+  padding-inline: 8px;
+  font-size: .85rem;
+}
+.toast:has(.toast-action) {
+  right: 16px;
+  bottom: 72px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+}
