@@ -1,8 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Hammer, Mail, MapPin, Package, Phone, Truck, X } from 'lucide-react';
 import { faqs, money } from './data';
-import { ReviewList } from './ShoppingFeatures';
+import { ReviewDetails, ReviewList } from './ShoppingFeatures';
 import { carouselReviewExamples } from './review-examples';
+import { averageReviewRating, formatReviewRating } from './reviews';
 
 export const address = 'Москва, Каширское шоссе, 19, корп. 1';
 const mapQuery = encodeURIComponent(address);
@@ -121,8 +122,8 @@ export function Schedule({orders, onSlot}) {
 
 export function ReviewStats({entries}) {
   if (!entries.length) return null;
-  const average = entries.reduce((total, review) => total + review.stars, 0) / entries.length;
-  return <div className="review-summary"><div><strong>{average.toFixed(1).replace('.', ',')} / 5</strong><p>{entries.length} оценок</p></div><div>{[5,4,3,2,1].map(stars => {
+  const average = averageReviewRating(entries);
+  return <div className="review-summary"><div><strong>{formatReviewRating(average)} / 5</strong><p>{entries.length} оценок</p></div><div>{[5,4,3,2,1].map(stars => {
     const count = entries.filter(entry => entry.stars === stars).length;
     return <div className="review-bar" key={stars}><span>{stars} ★</span><meter min="0" max={entries.length} value={count} aria-label={'Оценок на ' + stars}/><span>{count}</span></div>;
   })}</div></div>;
@@ -149,7 +150,7 @@ function ReviewCarousel({reviews}) {
     <div className="review-carousel-intro"><span className="eyebrow">ОБРАТНАЯ СВЯЗЬ</span><h2>Отзывы покупателей</h2><p>О товарах, самовывозе и услугах магазина.</p></div>
     <div className="panel review-stage">
       <div className="review-slide" key={index} aria-live="polite" aria-atomic="true">
-        <span className="rating" role="img" aria-label={'Оценка ' + active.stars + ' из 5'}>{'★'.repeat(active.stars)}{'☆'.repeat(5-active.stars)}</span>
+        <ReviewDetails review={active}/>
         {active.topic && <h3>{active.topic}</h3>}
         <blockquote>{active.body}</blockquote>{active.name && <small>{active.name}</small>}
       </div>

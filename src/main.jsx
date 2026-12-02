@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Boxes, Cable, Check, ChevronRight, Drill, GitCompareArrows, Hammer, HardHat, Heart, MapPin, Menu, MessageCircle, Moon, PaintRoller, Package, Search, Send, ShoppingCart, Star, Sun, Truck, UserRound, X } from 'lucide-react';
 import { categories, products, money, matches, normalize } from './data';
@@ -10,6 +10,7 @@ import { calculateCart, deliveryFee, freeDeliveryFrom, paymentLabels } from './c
 import { CheckoutForm, Notifications, OrderSummary } from './OrderCheckout.jsx';
 import { ProductPurchase, ProjectKits, ReviewList } from './ShoppingFeatures';
 import { getProductReviewExamples } from './review-examples';
+import { averageReviewRating, formatReviewRating } from './reviews';
 import './style.css';
 import './practice-console';
 
@@ -86,9 +87,10 @@ function App() {
   const accountOrders = orders.filter(order => user ? !order.email || order.email === user.email : !order.email);
   const accountRequests = requests.filter(entry => user ? !entry.email || entry.email === user.email : !entry.email);
   const activeProduct = section === 'product' ? byId(rawId) : undefined;
-  const productReviews = activeProduct
-    ? [...(reviews[activeProduct.id] || []), ...getProductReviewExamples(activeProduct.id)]
-    : [];
+  const productFeedback = useMemo(() => Object.fromEntries(products.map(({id}) => {
+    const entries = [...(reviews[id] || []), ...getProductReviewExamples(id)];
+    return [id, {entries, rating: averageReviewRating(entries)}];
+  })), [reviews]);
 
   useEffect(() => {
     function syncRoute() {
@@ -365,8 +367,16 @@ function App() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const body = String(form.get('body')).trim();
-    if (!body) return;
-    const entry = {name: String(form.get('author')).trim() || 'Покупатель', stars: Number(form.get('stars')), body, id: Date.now()};
+    const stars = Number(form.get('stars'));
+    if (!body || !Number.isInteger(stars) || stars < 1 || stars > 5) return;
+    const publishedAt = Date.now();
+    const entry = {
+      name: String(form.get('author')).trim() || 'Покупатель',
+      stars,
+      body,
+      id: publishedAt,
+      publishedAt,
+    };
     const id = serviceId ?? activeProduct.id;
     const save = serviceId ? setServiceReviews : setReviews;
     save(all => ({...all, [id]: [...(all[id] || []), entry]}));
@@ -394,7 +404,7 @@ function App() {
     (!minPrice || p.price >= Number(minPrice)) && (!maxPrice || p.price <= Number(maxPrice)) && (!availableOnly || stock(p) > 0));
   if (sort === 'low') listed.sort((a,b) => a.price - b.price);
   if (sort === 'high') listed.sort((a,b) => b.price - a.price);
-  if (sort === 'rating') listed.sort((a,b) => b.rating - a.rating);
+  if (sort === 'rating') listed.sort((a,b) => (productFeedback[b.id].rating ?? 0) - (productFeedback[a.id].rating ?? 0));
   if (sort === 'stock') listed.sort((a,b) => stock(b) - stock(a));
 
   function card(product) {
@@ -406,7 +416,7 @@ function App() {
         <button className={'wish ' + (favorites.includes(product.id) ? 'selected' : '')} aria-label={'Избранное: ' + product.name} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product)}><Heart size={19}/></button>
       </div>
       <div className="product-info">
-        <div className="product-meta"><span>{product.category}</span><span><Star size={14} fill="currentColor"/> {product.rating}</span></div>
+        <div className="product-meta"><span>{product.category}</span><span><Star size={14} fill="currentColor" aria-hidden="true"/> {formatReviewRating(productFeedback[product.id].rating)}</span></div>
         <a className="product-title" href={'#product/' + product.id}>{product.name}</a>
         <small>{product.spec}</small>
         <div className="price">{money(product.price)} {product.oldPrice > 0 && <del>{money(product.oldPrice)}</del>}</div>
@@ -483,14 +493,14 @@ function App() {
           <ProductPurchase product={activeProduct} available={availableToAdd(activeProduct)} onAdd={add} notify={notify}/>
           <div className="row"><button className="outline" aria-pressed={favorites.includes(activeProduct.id)} onClick={() => toggleFavorite(activeProduct)}><Heart size={19}/> Избранное</button><button className="outline" aria-pressed={comparison.includes(activeProduct.id)} onClick={() => toggleCompare(activeProduct)}><GitCompareArrows size={19}/> Сравнить</button></div>
           <button className="text-button quick-detail" disabled={!stock(activeProduct)} onClick={() => openRequest(activeProduct,'product')}>Быстро забронировать для самовывоза</button><h2>Характеристики</h2><dl className="specs"><dt>Категория</dt><dd>{activeProduct.category}</dd><dt>Параметры</dt><dd>{activeProduct.spec}</dd><dt>Артикул</dt><dd>СБ-{String(activeProduct.id).padStart(4,'0')}</dd></dl></div>
-      </div><div className="panel block reviews"><h2>Отзывы о товаре</h2><p>Оценка в каталоге: {activeProduct.rating} / 5</p><ReviewStats entries={productReviews}/>
-        <ReviewList entries={productReviews}/>
+      </div><div className="panel block reviews"><h2>Отзывы о товаре</h2><ReviewStats entries={productFeedback[activeProduct.id].entries}/>
+        <ReviewList entries={productFeedback[activeProduct.id].entries}/>
         <form className="form" onSubmit={event => submitReview(event)}><h3>Оставить отзыв</h3><label>Имя<input name="author" maxLength={60} required/></label><label>Оценка<select name="stars" defaultValue="5">{[5,4,3,2,1].map(n => <option key={n}>{n}</option>)}</select></label><label>Отзыв<textarea name="body" maxLength={800} required/></label><button className="primary">Добавить отзыв</button></form>
       </div></section>}
       {section === 'favorites' && <section><h1>Избранное</h1>{favorites.length ? grid(favorites.map(byId).filter(Boolean)) : empty('Здесь появятся товары, отмеченные сердечком.')}</section>}
       {section === 'compare' && <section><h1>Сравнение товаров</h1>{comparison.length ? <div className="panel table-scroll" tabIndex="0" role="region" aria-label="Таблица сравнения">
         <table><thead><tr><th scope="col">Параметр</th>{comparison.map(id => <th key={id} scope="col"><a href={'#product/' + id}>{byId(id).name}</a><button className="text-button" onClick={() => toggleCompare(byId(id))}>Убрать</button></th>)}</tr></thead><tbody>
-          {[['Цена',p => money(p.price)],['Категория',p => p.category],['Характеристики',p => p.spec],['Рейтинг',p => p.rating],['Остаток',p => stock(p) + ' шт.']].map(([label, value]) => <tr key={label}><th scope="row">{label}</th>{comparison.map(id => <td key={id}>{value(byId(id))}</td>)}</tr>)}
+          {[['Цена',p => money(p.price)],['Категория',p => p.category],['Характеристики',p => p.spec],['Рейтинг',p => formatReviewRating(productFeedback[p.id].rating)],['Остаток',p => stock(p) + ' шт.']].map(([label, value]) => <tr key={label}><th scope="row">{label}</th>{comparison.map(id => <td key={id}>{value(byId(id))}</td>)}</tr>)}
         </tbody></table></div> : empty('Выберите до трёх товаров в каталоге.')}</section>}
       {(section === 'cart' || section === 'checkout') && <section key={section}>
         <h1>{sections[section]}</h1>

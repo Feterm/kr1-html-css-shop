@@ -129,8 +129,11 @@ const productRows = {
   ],
 };
 
+const sampleReviewDate = daysAgo => Date.UTC(2026, 10, 22 - daysAgo, 12);
+
 export const carouselReviewExamples = carouselRows.map(([topic, stars, body, productId], index) => ({
   id: -index - 1,
+  publishedAt: sampleReviewDate(index),
   topic,
   stars,
   body,
@@ -141,6 +144,7 @@ export function getProductReviewExamples(productId) {
   const carousel = carouselReviewExamples.filter(review => review.productId === productId);
   const product = (productRows[productId] || []).map(([stars, body], index) => ({
     id: -(productId * 100 + index),
+    publishedAt: sampleReviewDate(10 + productId + index * 2),
     stars,
     body,
   }));

@@ -3,6 +3,7 @@ import { Link2, ShoppingCart } from 'lucide-react';
 import { money } from './data';
 import { calculateCart } from './checkout';
 import { toKopecks } from './product-functions';
+import { reviewTimestamp } from './reviews';
 
 function ProductShare({ product, notify }) {
   const dialog = useRef(null);
@@ -85,6 +86,24 @@ export function ProjectKits({ findProduct, available, onAdd }) {
   </section>;
 }
 
+const reviewDateFormat = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Europe/Moscow',
+});
+
+export function ReviewDetails({ review }) {
+  const date = new Date(reviewTimestamp(review));
+  return <div className="review-details">
+    <span className="rating">
+      <span className="review-stars" aria-hidden="true">{'★'.repeat(review.stars)}{'☆'.repeat(5 - review.stars)}</span>
+      <span>{review.stars} из 5</span>
+    </span>
+    <time dateTime={date.toISOString()}>{reviewDateFormat.format(date)}</time>
+  </div>;
+}
+
 export function ReviewList({ entries }) {
   const [rating, setRating] = useState('');
   const [sort, setSort] = useState('newest');
@@ -92,9 +111,10 @@ export function ReviewList({ entries }) {
 
   const visible = entries.filter(entry => !rating || entry.stars === Number(rating));
   visible.sort((a, b) => {
-    if (sort === 'oldest') return a.id - b.id;
-    if (sort === 'highest') return b.stars - a.stars || b.id - a.id;
-    return b.id - a.id;
+    const newestFirst = reviewTimestamp(b) - reviewTimestamp(a);
+    if (sort === 'oldest') return -newestFirst;
+    if (sort === 'highest') return b.stars - a.stars || newestFirst;
+    return newestFirst;
   });
 
   return <>
@@ -115,7 +135,9 @@ export function ReviewList({ entries }) {
     </div>
     <p className="muted" role="status">{visible.length ? 'Показано отзывов: ' + visible.length : 'С такой оценкой отзывов нет.'}</p>
     {visible.map(entry => <article className="service-review" key={entry.id}>
-      {entry.name && <strong>{entry.name}</strong>}<p className="rating">{entry.stars} / 5</p><p>{entry.body}</p>
+      {entry.name && <strong>{entry.name}</strong>}
+      <ReviewDetails review={entry}/>
+      <p>{entry.body}</p>
     </article>)}
   </>;
 }

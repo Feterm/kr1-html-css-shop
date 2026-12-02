@@ -322,7 +322,10 @@ main.wrap { padding-bottom: clamp(55px, 9vh, 110px); }
 .review-stage { display:grid; padding:clamp(18px,4vw,38px); }
 .review-slide { min-height:210px; animation:enter-content .28s ease-out both; }
 .review-slide h3 { margin-top:10px; }
-.review-slide .rating { letter-spacing:.12em; }
+.review-details { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.review-details .rating { display: inline-flex; align-items: baseline; gap: 6px; }
+.review-stars { letter-spacing: .08em; }
+.review-details time { color: var(--muted); font-size: .88rem; }
 .review-controls { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; }
 .review-controls > button { padding:8px; }
 .review-dots { display:flex; flex-wrap:wrap; justify-content:center; }
