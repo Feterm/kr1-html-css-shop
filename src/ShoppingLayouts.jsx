@@ -1,3 +1,4 @@
+import { freeDeliveryFrom } from './checkout';
 import React, {useState} from 'react';
 import { Boxes, Cable, Check, Drill, GitCompareArrows, Hammer, HardHat, MapPin, PaintRoller, Package, ShieldCheck, Truck } from 'lucide-react';
 import { categories, money, products } from './data';
@@ -65,7 +66,7 @@ export function ComparisonGuide({count,choose}) {
 }
 
 export function DeliveryGuide({checkout,subtotal,address}) {
-  const threshold = 10000;
+  const threshold = freeDeliveryFrom;
   const remaining = Math.max(0,threshold - subtotal);
   return checkout ?
     <section className="block checkout-help panel"><ShieldCheck/><h2>После подтверждения</h2>

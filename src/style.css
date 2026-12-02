@@ -387,3 +387,39 @@ main.wrap { padding-bottom: clamp(55px, 9vh, 110px); }
 
 .review-dots button { width: 28px; min-width: 28px; height: 32px; }
 .product-media img { aspect-ratio: 1.5; }
+
+/* Checkout and payment fields */
+.checkout-form { display: grid; gap: 22px; padding: clamp(16px, 3vw, 30px); }
+.checkout-form fieldset { min-inline-size: 0; border: 0; margin: 0; padding: 0; }
+.checkout-form fieldset + fieldset { border-top: 1px solid var(--line); padding-top: 12px; }
+.checkout-form legend { margin-bottom: 12px; padding: 0 8px 0 0; font-size: 1.15rem; font-weight: 800; }
+.checkout-fields, .payment-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.checkout-fields > .field-wide { grid-column: 1 / -1; }
+.checkout-form fieldset > a { margin-top: 9px; }
+.payment-option {
+  display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px;
+  padding: 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+}
+.payment-option:has(:checked) { border-color: var(--accent-text); background: var(--soft); }
+.payment-option input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent-text); }
+.payment-hint { color: var(--muted); font-size: .9rem; margin-top: 8px; }
+.payment-cash { margin-top: 12px; }
+.payment-cash label { max-width: 330px; }
+.checkout-error { padding: 9px 11px; border-radius: 7px; border: 1px solid currentColor; color: var(--accent-text); }
+.cart-line-total, .order-summary dd, .order-summary .total b { font-variant-numeric: tabular-nums; }
+.order-breakdown { display: grid; gap: 9px; margin: 0; }
+.order-breakdown div { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.order-breakdown dd { margin: 0; font-weight: 700; white-space: nowrap; text-align: right; }
+.order-breakdown .order-line { color: var(--muted); font-size: .9rem; }
+.order-breakdown .order-discount { color: var(--good); }
+.order-summary .total b { white-space: nowrap; text-align: right; }
+.order-summary > .primary { width: 100%; }
+.toast { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 12px; border-left: 4px solid #9cc8ff; }
+.toast-success { border-color: #8bdbab; }
+.toast-error { border-color: #ffac8f; }
+.toast button {
+  margin-left: auto; flex: 0 0 32px; min-height: 32px; border: 0; border-radius: 5px;
+  background: transparent; color: inherit; font-size: 1.3rem; cursor: pointer;
+}
+.toast button:hover { background: #ffffff22; }
+@media (max-width: 520px) { .checkout-fields, .payment-options { grid-template-columns: minmax(0, 1fr); } }
